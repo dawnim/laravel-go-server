@@ -1,0 +1,18 @@
+package migrations
+
+import(
+ "context"
+
+ "go.laravel.com/schema"
+)
+
+func create{{.Resource}}Table(ctx context.Context) error{
+ return schema.Create(ctx,"{{.Table}}",func(table *schema.Blueprint){
+ table.Comment({{printf "%q" .Title}})
+ table.ID()
+ {{range .Fields}}table.{{.Column}}("{{.Name}}"{{if eq .Type "decimal"}},18,4{{end}}).Comment({{printf "%q" .Label}})
+ {{end}}
+ table.BigInteger("created_at").Comment("创建时间")
+ table.BigInteger("updated_at").Comment("修改时间")
+ })
+}

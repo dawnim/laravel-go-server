@@ -1,0 +1,49 @@
+package {{.Package}}
+
+import (
+ "context"
+ {{if .TypedCells}}"strconv"{{end}}
+
+ "go.laravel.com/model"
+ "go.laravel.com/web"
+
+ "github.com/dawnim/laravel-go-server/handlers"
+ admin "github.com/dawnim/laravel-go-server/models"
+ "github.com/dawnim/laravel-go-server/services"
+
+ "{{.Module}}/models"
+)
+
+var Transfers = services.Sheet[models.{{.Model}}]{
+ Name:"{{.Table}}", Label:{{printf "%q" .Title}},
+ Columns:[]string{ {{range .SheetFields}}{{printf "%q" .Label}},{{end}} },
+ Allow:services.AllowTransfer("app.{{.Table}}"),
+ Query:func(_ context.Context, filters admin.TransferFilters)*model.Builder[models.{{.Model}}] {
+  f:=handlers.Filters{Keyword:filters.Keyword,{{if .Status}}Status:filters.Status,{{end}}}
+  return handlers.Filter(model.Query[models.{{.Model}}](), f, searchColumns...)
+ },
+ Values:func(item models.{{.Model}})[]string {
+  return []string{
+  {{range .SheetFields}}{{if eq .Type "number"}}strconv.FormatInt(item.{{.GoName}},10){{else if eq .Type "boolean"}}strconv.FormatBool(item.{{.GoName}}){{else}}item.{{.GoName}}{{end}},
+  {{end}}}
+ },
+ Parse:parseRow,
+ Audit:func(item models.{{.Model}})any{
+  return map[string]any{ {{range .SheetFields}}{{if .List}}"{{.Name}}":item.{{.GoName}},{{end}}{{end}} }
+ },
+}.Resource()
+
+func parseRow(ctx context.Context,line int,cols []string)(models.{{.Model}},error){
+ var item models.{{.Model}}
+ var f Input
+ {{range $i, $field := .SheetFields}}{{if eq .GoType "string"}}f.{{.GoName}}.Present, f.{{.GoName}}.Value=true,&cols[{{$i}}]
+ {{else}}if cols[{{$i}}]!=""{
+  value,err:={{if eq .Type "boolean"}}strconv.ParseBool(cols[{{$i}}]){{else}}strconv.ParseInt(cols[{{$i}}],10,64){{end}}
+  if err!=nil{return item,web.Errorf(422,"第 %d 行「%s」应为{{if eq .Type "boolean"}}布尔值{{else}}整数{{end}}",line,{{printf "%q" .Label}})}
+  f.{{.GoName}}.Present, f.{{.GoName}}.Value=true,value
+ }
+ {{end}}{{end}}
+ if err:=f.apply(&item,false);err!=nil{return item,web.Errorf(422,"第 %d 行「%s」",line,err)}
+ {{if .Timed}}err:=item.Creating(ctx)
+ return item,err{{else}}return item,nil{{end}}
+}

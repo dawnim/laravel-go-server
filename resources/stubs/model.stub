@@ -1,0 +1,12 @@
+package models
+
+{{if .Timed}}import admin "github.com/dawnim/laravel-go-server/models"{{end}}
+
+type {{.Model}} struct {
+ ID int64 `json:"id"`
+ {{range .Fields}}{{if not .Timestamp}}{{.GoName}} {{.GoType}} `db:"{{.Name}}" json:"{{.Name}}"`
+ {{end}}{{end}}
+ {{if .Timed}}admin.Timestamps{{end}}
+}
+
+func ({{.Model}}) TableName() string {return "{{.Table}}"}

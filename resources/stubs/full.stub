@@ -1,0 +1,69 @@
+<template>
+  <div class="art-full-height">
+    <ListFilter placeholder="请输入关键词" :hide-status="{{not .Status}}" @search="search" />
+    <ElCard class="art-table-card" shadow="never">
+      <TableHeader v-model:columns="columnChecks" :loading="loading" @refresh="load()">
+        <template #left>{{if .Transfers}}
+          <ElSpace wrap>{{end}}
+          <ElButton v-if="can('store')" @click="edit()">
+            <template #icon><SvgIcon icon="ri:add-fill" /></template>
+            新增
+          </ElButton>{{if .Transfers}}
+          <TransferActions resource="{{.Table}}" :title="title" :filters="filters"
+            :allow-import="can('import')" :allow-export="can('export')" @changed="load(1)" />
+          </ElSpace>{{end}}
+        </template>
+      </TableHeader>
+      <DataTable
+        row-key="id" :columns="columns" :data="rows" :loading="loading"
+        :pagination="pagination" @pagination:size-change="resize" @pagination:current-change="load"
+      >
+        {{if .Status}}<template #status="{ row }">
+          {{if .WritableStatus}}<StatusSwitch v-if="can('update')" :model-value="row.status" :save="(value: number) => setStatus(row.id, value)" />
+          <StatusTag v-else :status="row.status" />{{else}}<StatusTag :status="row.status" />{{end}}
+        </template>
+        {{end}}<template #operation="{ row }">
+          <div class="flex gap-2">
+            <ActionButton v-if="can('update')" type="secondary" @click="edit(row.id)" />
+            <ActionButton v-if="can('destroy')" type="error" @click="remove(row.id)" />
+          </div>
+        </template>
+      </DataTable>
+    </ElCard>
+    <EditDialog v-model="visible" {{if .HasEditor}}width="min(1040px,94vw)"{{end}} :title="(id ? '编辑' : '新增') + title"
+      :saving="saving" :reading="reading" @submit="submit()">
+      <ElForm ref="formRef" :model="form" label-width="120px">
+        {{range .Fields}}{{if not .Readonly}}<ElFormItem :label="labels.{{.Name}}" prop="{{.Name}}"{{if .Required}} :rules="{ required: true, message: '请填写' + labels.{{.Name}} }"{{end}}>
+          {{if and (eq .Name "status") (eq .Type "number")}}<StatusSwitch v-model="form.status" />{{else if eq .Type "boolean"}}<ElSwitch v-model="form.{{.Name}}" />{{else if eq .Type "number"}}<ElInputNumber v-model="form.{{.Name}}" controls-position="right" />{{else if eq .Type "markdown"}}<MarkdownEditor v-model="form.{{.Name}}" height="360px" />{{else if eq .Type "richtext"}}<RichTextEditor v-model="form.{{.Name}}" height="320px" />{{else if eq .Type "textarea"}}<ElInput type="textarea" :rows="5" v-model="form.{{.Name}}" />{{else}}<ElInput v-model="form.{{.Name}}" clearable />{{end}}
+        </ElFormItem>
+        {{end}}{{end -}}
+      </ElForm>
+    </EditDialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ElCard, {{if .Transfers}}ElSpace, {{end}}ElButton, ElForm, ElFormItem, ElInput, ElInputNumber, ElSwitch } from 'element-plus'
+import {
+  {{if .HasMarkdown}}MarkdownEditor,{{end}}{{if .HasRichText}}RichTextEditor,{{end}}
+  {{if .Status}}StatusTag, {{end}}{{if .WritableStatus}}StatusSwitch, {{end}}ActionButton, DataTable, TableHeader, EditDialog, ListFilter, SvgIcon, createResourceApi,
+  {{if .Transfers}}TransferActions, {{end}}dateLabel, useList, useResource, useTableColumns
+} from '@dawnim/laravel-admin'
+
+const title = {{.JSTitle}}
+const labels = {{.Labels}}
+const api = createResourceApi('/{{.Table}}')
+const { rows, loading, pagination, {{if .Transfers}}filters, {{end}}load, search, resize } = useList(api.list)
+const { can, {{if .WritableStatus}}setStatus, {{end}}form, formRef, id, visible, saving, reading, edit, submit, remove } =
+  useResource('{{.Table}}', () => ({
+    {{range .Fields}}{{if not .Readonly}}{{.Name}}: {{if eq .Type "boolean"}}false{{else if eq .Type "number"}}{{if eq .Name "status"}}1{{else}}0{{end}}{{else}}''{{end}},
+    {{end}}{{end -}}
+  }), load, 'app.{{.Table}}')
+
+const { columns, columnChecks } = useTableColumns(() => [
+  { prop: 'id', label: 'ID', width: 82 },
+  {{range .Fields}}{{if .List}}{ prop: '{{.Name}}', label: labels.{{.Name}}, minWidth: {{if .DateTime}}184, formatter: row => dateLabel(row.{{.Name}}){{else if and (eq .Name "status") (eq .Type "number")}}110, useSlot: true{{else}}144, showOverflowTooltip: true{{end}} },
+  {{end}}{{end -}}
+  { prop: 'operation', label: '操作', width: 120, fixed: 'right', useSlot: true, visible: can('update') || can('destroy') }
+])
+</script>

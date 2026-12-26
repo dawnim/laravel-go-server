@@ -1,0 +1,15 @@
+<template>
+  <CrudPage resource="{{.Table}}" :title="title" :fields="fields"{{if .Transfers}}>
+    <template #toolbar="{ reload, filters, can }">
+      <TransferActions resource="{{.Table}}" :title="title" :filters="filters"
+        :allow-import="can('import')" :allow-export="can('export')" @changed="reload(1)" />
+    </template>
+  </CrudPage>{{else}} />{{end}}
+</template>
+
+<script setup lang="ts">
+import { CrudPage, {{if .Transfers}}TransferActions, {{end}}type Field } from '@dawnim/laravel-admin'
+
+const title = {{.JSTitle}}
+const fields: Field[] = {{.Form}}
+</script>

@@ -1,0 +1,15 @@
+package routes
+
+import (
+ admin "github.com/dawnim/laravel-go-server/routes"
+
+ "{{.Module}}/handlers/{{.Package}}"
+)
+
+var {{.Resource}}=admin.Resource{
+ Name:"{{.Table}}",Title:{{printf "%q" .Title}},Icon:"ri:article-line",
+ {{if .Directory}}Directory:{{printf "%q" .Directory}},{{end}}
+ {{if .Transfers}}Transfer:&{{.Package}}.Transfers,{{end}}
+ {{if .ParentKey}}ParentKey:{{printf "%q" .ParentKey}},{{end}}
+ Index:{{.Package}}.Index,Show:{{.Package}}.Show,Store:{{.Package}}.Store,Update:{{.Package}}.Update,Destroy:{{.Package}}.Destroy,
+}

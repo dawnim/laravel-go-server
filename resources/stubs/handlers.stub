@@ -1,0 +1,57 @@
+package {{.Package}}
+
+import (
+ "context"
+
+ "go.laravel.com/model"
+ "go.laravel.com/validation"
+ "go.laravel.com/web"
+
+ "github.com/dawnim/laravel-go-server/handlers"
+ "{{.Module}}/models"
+)
+
+type Input struct {
+ {{range .Fields}}{{if not .Readonly}}{{.GoName}} validation.Sometimes[{{if eq .GoType "string"}}*{{end}}{{.GoType}}] `json:"{{.Name}}"`
+ {{end}}{{end}}
+}
+
+{{if .Transfers}}var searchColumns=[]string{ {{range .Fields}}{{if .Search}}"{{.Name}}",{{end}}{{end}} }
+{{end}}
+func Index(r *web.Request)*web.Response{
+ f,err:=r.Query[handlers.Filters]()
+ if err!=nil{return web.Fail(err)}
+ {{if not .Status}}f.Status=0{{end}}
+ q:=model.Query[models.{{.Model}}]().OrderByDesc("id")
+ return handlers.Result(handlers.List(r,q,f{{if .Transfers}},searchColumns...{{else}}{{range .Fields}}{{if .Search}},"{{.Name}}"{{end}}{{end}}{{end}}))
+}
+
+func Show(r *web.Request)*web.Response{return handlers.Show[models.{{.Model}}](r)}
+func Store(r *web.Request)*web.Response{return save(r)}
+func Update(r *web.Request)*web.Response{return save(r)}
+
+func save(r *web.Request)*web.Response{
+ f,err:=r.Bind[Input]()
+ if err!=nil{return web.Fail(err)}
+ return handlers.Save(r,"app.{{.Table}}",func(ctx context.Context,item *models.{{.Model}})error{
+ {{- if .Transfers}}
+ return f.apply(item,r.Method=="PATCH")
+ },func(item models.{{.Model}})int64{return item.ID})
+}
+
+func (f Input) apply(item *models.{{.Model}}, patch bool)error{
+ {{- end}}
+ {{- range .Fields}}{{if not .Readonly -}}
+ if f.{{.GoName}}.Present || {{if $.Transfers}}!patch{{else}}r.Method!="PATCH"{{end}}{
+ {{if eq .GoType "string"}}item.{{.GoName}}=handlers.Text(f.{{.GoName}}){{else}}item.{{.GoName}}=f.{{.GoName}}.Value{{end}}
+ {{if .Required}}{{if eq .GoType "string"}}if item.{{.GoName}}==""{return web.Errorf(422,"%s不能为空",{{printf "%q" .Label}})}{{else}}if !f.{{.GoName}}.Present{return web.Errorf(422,"%s不能为空",{{printf "%q" .Label}})}{{end}}{{end}}
+ {{if and (eq .Name "status") (eq .Type "number")}}if item.Status!=1 && item.Status!=2{return web.Errorf(422,"状态无效")}{{end}}
+ }
+ {{end}}{{end}}
+ return nil
+ {{if not .Transfers}}},func(item models.{{.Model}})int64{return item.ID}){{end}}
+}
+
+func Destroy(r *web.Request)*web.Response{
+ return handlers.Destroy[models.{{.Model}}](r,"app.{{.Table}}",nil)
+}

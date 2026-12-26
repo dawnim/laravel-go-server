@@ -1,0 +1,16 @@
+package feature_test
+
+import (
+ "testing"
+
+ "{{.Module}}/tests"
+)
+
+func Test{{.Resource}}RequireAdmin(t *testing.T) {
+ c:=tests.New(t)
+ c.GetJSON("/admin/{{.Table}}").AssertStatus(401)
+ c.PostJSON("/admin/{{.Table}}",map[string]any{}).AssertStatus(401)
+ {{if .Transfers}}c.GetJSON("/admin/{{.Table}}/import-template").AssertStatus(401)
+ c.PostJSON("/admin/{{.Table}}/imports",map[string]any{}).AssertStatus(401)
+ c.PostJSON("/admin/{{.Table}}/exports",map[string]any{}).AssertStatus(401){{end}}
+}
