@@ -7,7 +7,7 @@
 /go.work
 /go.work.sum
 
-# 项目文档、验收截图和开发记录仅保留在本机
+# 开发文档和验收截图仅保留在本机
 doc/
 docs/
 documents/
@@ -31,5 +31,6 @@ CONTRIBUTING
 *.xlsx
 *.pages
 !robots.txt
+!/README.md
 !AGENTS.md
 !/.agents/skills/**/SKILL.md
