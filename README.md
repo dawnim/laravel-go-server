@@ -24,7 +24,7 @@
 适用于 Go 1.27 和 Laravel Go v0.5.0。在应用根目录安装扩展。
 
 ```sh
-go get github.com/dawnim/laravel-go-server@v0.1.3
+go get github.com/dawnim/laravel-go-server@v0.1.4
 ```
 
 在 `bootstrap/app.go` 中导入 `admin "github.com/dawnim/laravel-go-server"`，将扩展加入 `Options()` 的 `Packages`。
@@ -45,6 +45,16 @@ go run . admin:start
 ```
 
 `admin:start` 一次启动 HTTP、队列、任务调度和已启用的实时服务。分开部署时，用 `--only=http` 或 `--only=parallel` 指定进程。
+
+## 给新项目改名
+
+克隆 [Laravel Simple](https://github.com/dawnim/laravel-simple) 后，在复制 `.env` 和安装前端依赖之前执行。
+
+```sh
+go run . admin:rename example.com/my-app
+```
+
+命令将 Go 模块和本地导入改为 `example.com/my-app`，把前端包名改为 `my-app` 和 `my-app-admin`，同步更新锁文件、应用名、默认缓存前缀、Reverb 标识和 systemd 服务说明。项目目录、数据库连接和密钥保持原样。
 
 ## 添加业务菜单
 

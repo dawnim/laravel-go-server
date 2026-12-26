@@ -17,6 +17,7 @@ require (
 	github.com/xuri/excelize/v2 v2.11.1
 	go.laravel.com v0.5.0
 	golang.org/x/image v0.44.0
+	golang.org/x/mod v0.42.0
 )
 
 require (

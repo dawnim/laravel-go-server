@@ -63,7 +63,7 @@ func (a *Admin) Register(r *laravel.Registrar) error {
 	r.Services(&services.Defaults{Captcha: env.Bool("ADMIN_CAPTCHA")})
 	jobs.RegisterTransfers(r)
 	r.Bare(routes.Admin(a.Resources))
-	r.Commands(&commands.Generate{})
+	r.Commands(&commands.Generate{}, &commands.Rename{})
 	r.Commands(&commands.WebSocket{
 		Scaling:        env.Bool("REVERB_SCALING_ENABLED"),
 		Channel:        env.String("REVERB_SCALING_CHANNEL"),
