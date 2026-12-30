@@ -1,0 +1,15 @@
+{
+ Name: "{{.Table}}", Title: {{printf "%q" .Title}}, Icon: "ri:article-line",
+ {{- if .ParentKey}}
+ ParentKey: {{printf "%q" .ParentKey}},
+ {{- end}}
+ {{- if .Directory}}
+ Directory: "{{.Directory}}",
+ {{- end}}
+ Model: models.{{.Model}}{}, Input: {{.Package}}.Input{}, Search: {{.Package}}.SearchColumns,
+ {{- if .Transfers}}
+ Transfer: &{{.Package}}.Transfers,
+ {{- end}}
+ Index: {{.Package}}.Index, Show: {{.Package}}.Show, Store: {{.Package}}.Store,
+ Update: {{.Package}}.Update, Destroy: {{.Package}}.Destroy,
+}

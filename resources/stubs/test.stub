@@ -1,0 +1,26 @@
+package feature_test
+
+import (
+ "testing"
+
+ "{{.Module}}/tests"
+)
+
+func Test{{.Resource}}RequireAdmin(t *testing.T) {
+ c := tests.New(t)
+ const path = "/admin/{{.Table}}"
+ empty := map[string]any{}
+ c.GetJSON(path).AssertStatus(401)
+ c.GetJSON(path+"/1").AssertStatus(401)
+ c.PostJSON(path, empty).AssertStatus(401)
+ c.PutJSON(path+"/1", empty).AssertStatus(401)
+ c.PatchJSON(path+"/1", empty).AssertStatus(401)
+ c.DeleteJSON(path+"/1").AssertStatus(401)
+ c.DeleteJSON(path+"?ids=1,2").AssertStatus(401)
+ {{- if .Transfers}}
+ c.GetJSON(path+"/import-template").AssertStatus(401)
+ c.GetJSON(path+"/imports").AssertStatus(401)
+ c.PostJSON(path+"/imports", empty).AssertStatus(401)
+ c.PostJSON(path+"/exports", empty).AssertStatus(401)
+ {{- end}}
+}

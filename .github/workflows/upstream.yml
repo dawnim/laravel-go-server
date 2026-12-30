@@ -1,0 +1,28 @@
+name: Laravel compatibility
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Test against the latest Laravel Go
+        run: |
+          current=$(go list -m -f '{{.Version}}' go.laravel.com)
+          latest=$(go list -m -f '{{.Version}}' go.laravel.com@latest)
+          echo "Laravel Go $current → $latest" >> "$GITHUB_STEP_SUMMARY"
+          go get "go.laravel.com@$latest"
+          go mod tidy
+          git diff -- go.mod go.sum > "$RUNNER_TEMP/upgrade.patch"
+          go test ./...
+          go vet ./...
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: laravel-go-review
+          path: ${{ runner.temp }}/upgrade.patch
