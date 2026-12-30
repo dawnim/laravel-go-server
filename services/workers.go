@@ -28,6 +28,7 @@ type WorkerPool struct {
 	Queues       []WorkerQueue
 	MaxProcesses int
 	WebSockets   bool
+	WSScaling    bool
 	Metrics      bool
 }
 

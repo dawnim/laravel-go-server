@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -214,6 +215,13 @@ func TestGatewaySingleNode(t *testing.T) {
 	alice, bob := n.dial(t), n.dial(t)
 	alice.join("admin.42", "admin-42-1")
 	bob.join("user.42", "user-42-1")
+	channels, err := Channels(t.Context(), n.url, "test", "key", "secret", "presence-user.")
+	if err != nil || !slices.Equal(channels, []string{"presence-user.42"}) {
+		t.Fatalf("personal channels: %v, %v", channels, err)
+	}
+	if _, err := Channels(t.Context(), n.url, "test", "key", "wrong", "presence-user."); err == nil {
+		t.Fatal("listed channels with invalid credentials")
+	}
 	if err := n.publish(t, "admin.42", "admin.updated"); err != nil {
 		t.Fatal(err)
 	}
@@ -243,6 +251,44 @@ func TestGatewaySingleNode(t *testing.T) {
 	if w.Code != 404 {
 		t.Fatal("public API access", w.Code)
 	}
+}
+
+func TestGatewayPresenceSync(t *testing.T) {
+	server := miniredis.RunT(t)
+	n := startNode(t, &logins{}, server.Addr(), 0)
+	a, b := n.dial(t), n.dial(t)
+	sync := func(reset bool, want ...string) {
+		t.Helper()
+		if err := n.SyncPresence(t.Context(), "online", 20*time.Second, reset); err != nil {
+			t.Fatal(err)
+		}
+		got, err := n.driver.Client.SMembers(t.Context(), "online").Result()
+		slices.Sort(got)
+		if err != nil || !slices.Equal(got, want) {
+			t.Fatalf("online: %v, want %v, %v", got, want, err)
+		}
+	}
+	a.join("user.7", "user-7-1")
+	sync(true, "presence-user.7")
+	b.join("user.7", "user-7-2")
+	a.read("pusher_internal:member_added")
+	before := server.CommandCount()
+	sync(false, "presence-user.7")
+	if server.CommandCount()-before != 2 { // EXPIRE and the test's SMEMBERS.
+		t.Fatal("unchanged roster was rewritten")
+	}
+	a.send("pusher:unsubscribe", map[string]string{"channel": "presence-user.7"})
+	until(t, func() bool { return n.Stats().Subscriptions == 1 })
+	a.join("user.9", "user-9-1")
+	sync(false, "presence-user.7", "presence-user.9")
+	b.ws.CloseNow()
+	until(t, func() bool { return n.Stats().Subscriptions == 1 })
+	sync(false, "presence-user.9")
+	server.FastForward(21 * time.Second)
+	if server.Exists("online") {
+		t.Fatal("stale gateway still online")
+	}
+	sync(false, "presence-user.9")
 }
 
 func TestGatewayRejectsUnsignedAndRevokedSession(t *testing.T) {

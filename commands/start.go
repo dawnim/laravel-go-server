@@ -40,6 +40,7 @@ func RegisterProcesses(r *laravel.Registrar, queues Queues) {
 		Version:      env.String("APP_VERSION", "dev"),
 		Node:         env.String("ADMIN_NODE_ID", node),
 		WebSockets:   cfg.Broadcasting.Connection == "reverb",
+		WSScaling:    env.Bool("REVERB_SCALING_ENABLED"),
 		MaxProcesses: env.Int("ADMIN_QUEUE_MAX_PROCESSES", limit),
 		Metrics:      env.Bool("ADMIN_QUEUE_METRICS", cfg.Queue.Default == "redis"),
 	}

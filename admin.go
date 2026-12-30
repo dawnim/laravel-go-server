@@ -94,7 +94,6 @@ func (a *Admin) Register(r *laravel.Registrar) error {
 		return template.FuncMap{"reverbURL": func() string { return publicURL }}
 	})
 	r.Commands(&commands.WebSocket{
-		Scaling:        env.Bool("REVERB_SCALING_ENABLED"),
 		Channel:        env.String("REVERB_SCALING_CHANNEL"),
 		UserSession:    a.UserSession,
 		PrivateChannel: a.PrivateChannel,

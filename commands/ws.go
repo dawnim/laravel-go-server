@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	goredis "github.com/redis/go-redis/v9"
+	laravel "go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/console"
 	"go.laravel.com/redis"
@@ -17,7 +18,6 @@ import (
 )
 
 type WebSocket struct {
-	Scaling        bool
 	Channel        string
 	UserSession    func(ctx context.Context, channel, member string) bool
 	PrivateChannel func(ctx context.Context, channel, personal, memberID string) bool
@@ -43,7 +43,7 @@ func (cmd *WebSocket) Run(ctx context.Context, c *console.Console) error {
 			return services.ValidSession(ctx, channel, member)
 		},
 	}
-	if cmd.Scaling {
+	if laravel.ServicesOf[*services.WorkerPool](ctx).WSScaling {
 		var ok bool
 		settings.Redis, ok = redis.From(ctx).(*goredis.Client)
 		if !ok {

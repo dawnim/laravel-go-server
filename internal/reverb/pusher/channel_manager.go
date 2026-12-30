@@ -15,6 +15,7 @@ type ChannelManager struct {
 	sockets        map[string]*membership
 	members        map[memberKey]*membership
 	private        map[string]map[string]*Channel // socket -> additional signed subscriptions
+	changes        map[string]bool                // personal channel changes since the last Redis sync
 	PrivateChannel func(ctx context.Context, channel, personal, memberID string) bool
 }
 
@@ -68,6 +69,9 @@ func (m *ChannelManager) join(name string, sub *subscriber) (*Channel, string, s
 	binding := m.members[member]
 	if binding != nil && binding.channel.name != name {
 		return nil, "", "", "", &authError{4009, "Session does not belong to this channel"}
+	}
+	if m.changes != nil && m.channels[key] == nil {
+		m.changes[name] = true
 	}
 	ch := m.findOrCreate(key)
 	if binding == nil {
@@ -146,11 +150,39 @@ func (m *ChannelManager) Leave(conn Connection, name string) {
 	msg, empty := ch.Unsubscribe(conn)
 	if empty {
 		delete(m.channels, channelKey{ch.appID, ch.name})
+		if m.changes != nil {
+			m.changes[ch.name] = false
+		}
 	}
 	m.mu.Unlock()
 	if msg != "" {
 		ch.BroadcastInternal(msg, conn.ID())
 	}
+}
+
+// PresenceDelta tracks the first socket in and the last socket out, regardless
+// of how many sessions or tabs share the authenticated personal channel.
+func (m *ChannelManager) PresenceDelta(full bool) (joined, left []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if full {
+		for key, ch := range m.channels {
+			if ch.kind == kindPresence {
+				joined = append(joined, key.name)
+			}
+		}
+		m.changes = make(map[string]bool)
+		return
+	}
+	for name, present := range m.changes {
+		if present {
+			joined = append(joined, name)
+		} else {
+			left = append(left, name)
+		}
+	}
+	clear(m.changes)
+	return
 }
 
 func (m *ChannelManager) All(appID string) []*Channel {

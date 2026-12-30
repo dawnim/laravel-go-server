@@ -196,3 +196,34 @@ func (g *Gateway) Stats() Stats {
 		PublishFailures: g.metrics.PublishFailures.Load(),
 	}
 }
+
+// SyncPresence keeps a per-process set. Steady heartbeats only extend its TTL.
+func (g *Gateway) SyncPresence(ctx context.Context, key string, ttl time.Duration, reset bool) error {
+	client := g.driver.Client
+	full := reset
+	if !reset {
+		alive, err := client.Expire(ctx, key, ttl).Result()
+		if err != nil {
+			return err
+		}
+		full = !alive
+	}
+	joined, left := g.channels.PresenceDelta(full)
+	if !reset && len(joined)+len(left) == 0 {
+		return nil
+	}
+	_, err := client.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+		if reset {
+			pipe.Del(ctx, key)
+		}
+		if len(joined) > 0 {
+			pipe.SAdd(ctx, key, joined)
+		}
+		if len(left) > 0 {
+			pipe.SRem(ctx, key, left)
+		}
+		pipe.Expire(ctx, key, ttl)
+		return nil
+	})
+	return err
+}

@@ -17,6 +17,7 @@ const (
 	TempAlert         = "admin:alert:"
 	TempQueueSample   = "admin:queue-sample:"
 	TempGateways      = "admin:gateways"
+	TempPresence      = "admin:%s:presence:%s:"
 	TempSettings      = "admin:settings"
 	TempDashboard     = "admin:dashboard:"
 	LockDatabase      = "admin:lock:database:%s"
