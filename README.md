@@ -2,7 +2,7 @@
 
 [Laravel Go](https://laravel.com/go/docs/main) 的管理后台扩展。通过 `/admin/` 提供管理接口，业务模型、路由和菜单留在你的项目里。
 
-[青屿文档](https://go.tealisle.com/) · [GitHub Pages](https://dawnim.github.io/laravel-simple/) · [后台界面](https://github.com/dawnim/laravel-admin) · [完整示例](https://github.com/dawnim/laravel-simple)
+[青屿文档](https://docs.tealisle.com/) · [GitHub Pages](https://dawnim.github.io/laravel-simple/) · [后台界面](https://github.com/dawnim/laravel-admin) · [完整示例](https://github.com/dawnim/laravel-simple)
 
 ## 内置功能
 
@@ -14,7 +14,7 @@
 | 文件存储 | 支持本地磁盘、S3、阿里云 OSS、腾讯云 COS、七牛云和又拍云。 |
 | 导入导出 | 支持 CSV 和 XLSX。小任务直接完成，大任务自动排队，完成后可下载结果。 |
 | 消息队列 | 各串行队列互不阻塞，并发队列按积压量增减进程。 |
-| [Telegram 机器人](https://go.tealisle.com/guide/telegram.html) | 用 `/my` 查看本人和所在群组的 ID，用 `/start` 查询个人、群组和频道。支持自定义命令、按钮回调和分群订阅，消息由独立串行队列投递。 |
+| [Telegram 机器人](https://docs.tealisle.com/guide/telegram.html) | 用 `/my` 查看本人和所在群组的 ID，用 `/start` 查询个人、群组和频道。支持自定义命令、按钮回调和分群订阅，消息由独立串行队列投递。 |
 | 定时任务 | 后台可查看代码中定义的任务，也可添加定时 HTTP 请求。 |
 | 实时消息 | 后台和业务应用共用 WebSocket 网关，分别授权。多台服务器通过 Redis 分发消息。 |
 | 数据库维护 | 根据迁移生成结构快照，检查并同步全库差异。 |
@@ -23,14 +23,14 @@
 
 ## 创建项目
 
-准备 Git、Go 1.27+ 和 Node.js 22.12 或更高版本。开发 [iOS 和 Android 应用](https://go.tealisle.com/guide/mobile.html#build)需要 Node.js 24+。选择一个模板，在新目录中创建项目。
+准备 Git、Go 1.27+ 和 Node.js 22.12 或更高版本。开发 [iOS 和 Android 应用](https://docs.tealisle.com/guide/mobile.html#build)需要 Node.js 24+。选择一个模板，在新目录中创建项目。
 
 ```sh
 # 管理后台
-go run go.tealisle.com/create@latest my-admin
+go run docs.tealisle.com/create@latest my-admin
 
 # 管理后台、青屿社区、Capacitor 应用和微信小程序
-go run go.tealisle.com/create@latest my-app --template=bbs
+go run docs.tealisle.com/create@latest my-app --template=bbs
 ```
 
 `@latest` 选择最新版 CLI。CLI 默认从 [Laravel Simple 最新正式版](https://github.com/dawnim/laravel-simple/releases/latest)下载 `admin.zip` 或 `bbs.zip`，按目录名设置 Go 模块并启动开发服务。
@@ -39,7 +39,7 @@ go run go.tealisle.com/create@latest my-app --template=bbs
 
 ## 接入已有的 Laravel Go 应用
 
-新建项目可按[快速开始](https://go.tealisle.com/guide/quickstart.html)安装 Laravel Simple。下文介绍如何在已有应用中单独接入扩展。
+新建项目可按[快速开始](https://docs.tealisle.com/guide/quickstart.html)安装 Laravel Simple。下文介绍如何在已有应用中单独接入扩展。
 
 使用 Go 1.27+ 和 Laravel Go v0.7.0，在应用根目录安装。
 
@@ -66,7 +66,7 @@ go run . admin:start
 
 `admin:start` 一次启动 HTTP、队列、任务调度和已启用的实时服务。分开部署时，用 `--only=http` 或 `--only=parallel` 指定进程。
 
-在「系统管理 → 系统设置 → Telegram」启用机器人后，`admin:start` 自动接收命令和按钮回调。私聊发送 `/my` 即可验证。停用机器人或更换 Token 无需重启应用。[多机部署](https://go.tealisle.com/guide/operations.html#multiple-hosts)时，`serial` 负责消息投递和接收器管理，可用 `--only=telegram` 增设备用接收节点。
+在「系统管理 → 系统设置 → Telegram」启用机器人后，`admin:start` 自动接收命令和按钮回调。私聊发送 `/my` 即可验证。停用机器人或更换 Token 无需重启应用。[多机部署](https://docs.tealisle.com/guide/operations.html#multiple-hosts)时，`serial` 负责消息投递和接收器管理，可用 `--only=telegram` 增设备用接收节点。
 
 开发环境下打开「开发工具 → 接口文档」，按后台、前台和业务模块查找接口，导出所选分类的 OpenAPI 文档。用 `go run . admin:check` 核对权限，`go run . admin:openapi` 导出全部接口。
 
@@ -86,4 +86,4 @@ go run . admin:rename example.com/my-app
 
 ## 接入移动应用
 
-[青屿社区](https://go.tealisle.com/guide/forum.html)将网站、PWA、iOS、Android 和[微信小程序](https://go.tealisle.com/guide/frontend.html)的业务接口集中在 [routes/api.go](https://github.com/dawnim/laravel-simple/blob/main/routes/api.go)。后台与社区共用扩展提供的 [WebSocket 网关](https://go.tealisle.com/guide/realtime.html)，各自校验账号和频道权限。移动端的[系统推送](https://go.tealisle.com/guide/mobile.html#push)由示例应用处理。
+[青屿社区](https://docs.tealisle.com/guide/forum.html)将网站、PWA、iOS、Android 和[微信小程序](https://docs.tealisle.com/guide/frontend.html)的业务接口集中在 [routes/api.go](https://github.com/dawnim/laravel-simple/blob/main/routes/api.go)。后台与社区共用扩展提供的 [WebSocket 网关](https://docs.tealisle.com/guide/realtime.html)，各自校验账号和频道权限。移动端的[系统推送](https://docs.tealisle.com/guide/mobile.html#push)由示例应用处理。
