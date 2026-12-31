@@ -2,6 +2,7 @@ package admin_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,6 +76,37 @@ func TestSessionAndChannelIsolation(t *testing.T) {
 	two.GetJSON("/admin/me").AssertOK()
 	two.PutJSON("/admin/password", payload{"old_password": "fresh-test-password", "password": "changed-password"}).AssertOK()
 	two.GetJSON("/admin/me").AssertStatus(401)
+}
+
+func TestSiteFooterSettings(t *testing.T) {
+	guest := application(t)
+	owner := login(t, guest, "manager")
+	const path = "/admin/settings"
+	owner.GetJSON(path).AssertOK().AssertJSONPath("data.site.source_url", "").AssertJSONPath("data.site.hide_project_links", false)
+	values := payload{
+		"title": "青屿", "captcha": true, "logo": "/logo.svg",
+		"copyright": strings.Repeat("青屿", 40), "icp": "京ICP备12345678号", "police": "京公网安备12345678901234号",
+		"source_url": "https://example.org/project", "docs_url": "https://example.org/指南#入门", "hide_project_links": true,
+	}
+	saved := owner.PutJSON(path, values).AssertOK()
+	loaded := owner.GetJSON(path).AssertOK()
+	for k, v := range values {
+		saved.AssertJSONPath("data."+k, v)
+		loaded.AssertJSONPath("data.site."+k, v)
+	}
+	guest.GetJSON("/admin/site").AssertOK().AssertJSONPath("data.logo", "/logo.svg").
+		AssertJSONMissingPath("data.captcha").AssertJSONMissingPath("data.source_url")
+	for key, limit := range map[string]int{"copyright": 80, "icp": 64, "police": 64} {
+		owner.PutJSON(path, payload{"title": "青屿", key: strings.Repeat("字", limit+1)}).
+			AssertStatus(422).AssertSee("请检查页脚文字的长度")
+	}
+	for _, link := range []string{"http://example.org", "//example.org", "https:///docs", "https://admin@example.org", "https://example.org/" + strings.Repeat("a", 493)} {
+		owner.PutJSON(path, payload{"title": "青屿", "docs_url": link}).
+			AssertStatus(422).AssertSee("请输入有效的 HTTPS 地址")
+	}
+	owner.GetJSON(path).AssertOK().AssertJSONPath("data.site.captcha", true).AssertJSONPath("data.site.docs_url", values["docs_url"])
+	owner.PutJSON(path, payload{"title": "青屿"}).AssertOK()
+	owner.GetJSON(path).AssertOK().AssertJSONPath("data.site.docs_url", "").AssertJSONPath("data.site.hide_project_links", false)
 }
 
 func TestDirectoryChangesAndScopes(t *testing.T) {

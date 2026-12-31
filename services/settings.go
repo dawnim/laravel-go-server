@@ -11,7 +11,18 @@ import (
 )
 
 type Defaults struct{ Captcha bool }
+
+type SiteFooter struct {
+	Copyright        string `json:"copyright"`
+	ICP              string `json:"icp"`
+	Police           string `json:"police"`
+	SourceURL        string `json:"source_url"`
+	DocsURL          string `json:"docs_url"`
+	HideProjectLinks bool   `json:"hide_project_links"`
+}
+
 type SiteSettings struct {
+	SiteFooter
 	Title    string `json:"title"`
 	Subtitle string `json:"subtitle"`
 	Logo     string `json:"logo"`
