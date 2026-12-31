@@ -60,6 +60,18 @@ const label = "app/models"
 	}
 	c.Command("admin:rename ../bad").AssertFailed()
 	check()
+	// 模板的 Go 模块本来就叫 app，项目名仍然需要同步。
+	c.Command("admin:rename app").AssertSuccessful()
+	for file, want := range map[string]string{
+		"package.json": `"name": "app"`, "package-lock.json": `"name": "app"`,
+		".env": "APP_NAME=app", ".env.example": "CACHE_PREFIX=app_local_",
+		"deploy/laravel-app.service": "Description=app",
+	} {
+		body, err := os.ReadFile(file)
+		if err != nil || !strings.Contains(string(body), want) {
+			t.Fatalf("%s 未同步项目名: %s (%v)", file, body, err)
+		}
+	}
 	files["go.mod"] = "module example.com/my-app\n\ngo 1.27.0\n"
 	files["routes/api.go"] = strings.Replace(files["routes/api.go"], `"app/models"`, `"example.com/my-app/models"`, 1)
 	files[".env.example"] = "APP_NAME=my-app\r\nCACHE_PREFIX=my_app_local_\r\nREVERB_APP_ID=my-app\r\nREVERB_SCALING_CHANNEL=my_app:local:reverb\r\n"

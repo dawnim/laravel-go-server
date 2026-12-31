@@ -198,11 +198,11 @@ func extensions(base, dest, pm string) error {
 	if err := run(admin, "npm", "pack", "--silent", "--ignore-scripts", "--pack-destination", local); err != nil {
 		return err
 	}
-	files, err := filepath.Glob(filepath.Join(local, "*.tgz"))
+	files, err := fs.Glob(os.DirFS(local), "*.tgz")
 	if err != nil || len(files) != 1 {
 		return errors.New("前端扩展打包失败")
 	}
-	if err := run(dest, "npm", "pkg", "set", "dependencies.@dawnim/laravel-admin=file:.tealisle/"+filepath.Base(files[0])); err != nil {
+	if err := run(dest, "npm", "pkg", "set", "dependencies.@dawnim/laravel-admin=file:.tealisle/"+files[0]); err != nil {
 		return err
 	}
 	if pm == "pnpm" {

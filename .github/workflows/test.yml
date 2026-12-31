@@ -2,38 +2,15 @@ name: test
 
 on:
   push:
-    tags: ['v*', 'create/v*']
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  cli:
-    if: startsWith(github.ref, 'refs/tags/create/v') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version-file: create/go.mod, cache: false }
-      - run: go test ./... && go vet ./...
-        working-directory: create
-
-  release-cli:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/create/v')
-    needs: cli
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ github.ref_name }}" }
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "青屿 CLI ${GITHUB_REF_NAME#create/}" --notes-from-tag --latest=false
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   test:
-    if: "!startsWith(github.ref, 'refs/tags/create/v')"
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -57,6 +34,8 @@ jobs:
         with: { go-version-file: go.mod }
       - run: sudo apt-get update && sudo apt-get install -y redis-server sqlite3
       - run: test -z "$(gofmt -l .)"
+      - run: go test ./... && go vet ./...
+        working-directory: create
       - run: go vet ./...
       - run: go test -race ./...
         env:
@@ -72,7 +51,7 @@ jobs:
           done
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -81,7 +60,10 @@ jobs:
       group: release-${{ github.ref }}
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ github.ref_name }}" }
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-from-tag
+      # Go 通过带目录前缀的标签识别子模块版本。
+      - run: git push origin "HEAD:refs/tags/create/$GITHUB_REF_NAME"
+      - run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-from-tag
         env:
           GH_TOKEN: ${{ github.token }}

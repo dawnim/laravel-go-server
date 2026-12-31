@@ -45,17 +45,6 @@ func (*Rename) Run(_ context.Context, c *console.Console) error {
 		return errors.New("go.mod 缺少模块路径")
 	}
 	old := mod.Module.Mod.Path
-	if old == target {
-		c.Success("模块名未变")
-		return nil
-	}
-	if err = mod.AddModuleStmt(target); err != nil {
-		return err
-	}
-	data, err = mod.Format()
-	if err != nil {
-		return err
-	}
 
 	// A Laravel skeleton uses "app" for Go, independently of its npm package name.
 	var pkg struct{ Name string }
@@ -70,8 +59,19 @@ func (*Rename) Run(_ context.Context, c *console.Console) error {
 		pkg.Name = path.Base(old)
 	}
 	name := strings.ToLower(path.Base(target))
+	if old == target && pkg.Name == name {
+		c.Success("项目名和模块名未变")
+		return nil
+	}
 	if !regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`).MatchString(name) {
 		return errors.New("项目名须以字母或数字开头，只能包含字母、数字、点、下划线和连字符")
+	}
+	if err = mod.AddModuleStmt(target); err != nil {
+		return err
+	}
+	data, err = mod.Format()
+	if err != nil {
+		return err
 	}
 	slug := strings.NewReplacer("-", "_", ".", "_")
 	oldPrefix, prefix := slug.Replace(pkg.Name), slug.Replace(name)
@@ -112,7 +112,7 @@ func (*Rename) Run(_ context.Context, c *console.Console) error {
 		switch file {
 		case ".env", ".env.example", "package.json", "package-lock.json", "deploy/laravel-app.service":
 		default:
-			if path.Ext(file) != ".go" {
+			if old == target || path.Ext(file) != ".go" {
 				return nil
 			}
 		}
