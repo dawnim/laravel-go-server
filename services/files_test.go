@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"net/url"
 	"strconv"
 	"testing"
@@ -17,6 +20,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
+	"go.laravel.com/storage"
 	"go.laravel.com/web"
 	"go.laravel.com/webtest"
 
@@ -72,6 +76,48 @@ func TestAttachmentDetectsAVIFFromContent(t *testing.T) {
 		t.Fatal(img.Mime)
 	}
 	assertLocalFile(t, c, img.SHA256, ".avif")
+}
+
+func TestLargeImageThumbnails(t *testing.T) {
+	c := inboxApp(t)
+	a, _ := signedIn(t, c, "Alice")
+	ctx := c.Context()
+	for _, tc := range []struct {
+		name          string
+		width, height int
+		preview       bool
+	}{
+		{"photo.jpg", 5712, 3213, true},
+		{"oversized.jpg", 5001, 5000, false},
+		{"photo.png", 5712, 3213, false},
+	} {
+		var data bytes.Buffer
+		src := image.NewGray(image.Rect(0, 0, tc.width, tc.height))
+		var err error
+		if tc.name == "photo.png" {
+			err = png.Encode(&data, src)
+		} else {
+			err = jpeg.Encode(&data, src, nil)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		item := personalUpload(a, tc.name, data.Bytes())
+		file, err := model.Find[models.AdminFile](ctx, item.FileID)
+		if err != nil || file.Width != tc.width || file.Height != tc.height || (file.Thumbnail != "") != tc.preview {
+			t.Fatalf("%s: %+v %v", tc.name, file, err)
+		}
+		if tc.preview {
+			b, err := storage.From(ctx).Get(ctx, file.Thumbnail)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := jpeg.DecodeConfig(bytes.NewReader(b))
+			if err != nil || cfg.Width != 640 || cfg.Height != 360 {
+				t.Fatalf("thumbnail: %+v %v", cfg, err)
+			}
+		}
+	}
 }
 
 func assertLocalFile(t *testing.T, c *laraveltest.Client, checksum, extension string) string {
@@ -423,10 +469,26 @@ func TestUserLibraryCategoriesArePrivate(t *testing.T) {
 		Data models.AdminAttachmentCategory `json:"data"`
 	}]().Data
 	photo := webtest.FakeImage("file", "photo.png", 32, 32)
-	user.Upload("/api/attachments", url.Values{"category_id": {fmt.Sprint(private.ID)}}, photo).AssertOK()
+	file := user.Upload("/api/attachments", url.Values{"category_id": {fmt.Sprint(private.ID)}}, photo).AssertOK().JSON[struct {
+		Data models.AdminAttachment `json:"data"`
+	}]().Data
+	detail := fmt.Sprintf("/admin/files/%d", file.FileID)
+	admin.GetJSON(detail).AssertOK().AssertJSONPath("data.attachments.0.category_id", 0).AssertJSONPath("data.attachments.0.user_id", 2)
+	admin.Get(detail + "/preview").AssertOK()
+	reviewer, id := signedIn(t, c, "Reviewer")
+	grantAttachments(t, c, id)
+	if _, err := db.Table("admin_roles").WhereEq("code", "files").Update(ctx, db.Values{
+		"scope": "all", "permissions": db.NewJSON([]string{"admin.files.index", "admin.attachments.download"}),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reviewer.GetJSON("/admin/files").AssertOK().AssertJSONPath("data.items.0.url", "")
+	reviewer.GetJSON(detail).AssertOK().AssertJSONPath("data.attachments.0.user_id", 0).AssertDontSee("photo.png")
+	reviewer.Get(detail + "/preview").AssertNotFound()
 	user.Upload("/api/attachments", nil, photo).AssertOK().AssertJSONPath("data.category_id", private.ID)
 	user.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "backup.ZIP", Content: []byte("unknown")}).AssertOK()
 	admin.Upload("/admin/attachments", url.Values{"category_id": {"0"}}, photo).AssertOK()
+	reviewer.Get(detail + "/preview").AssertOK()
 
 	const library = "/admin/attachments?all=true&summary=true"
 	categories := admin.GetJSON("/admin/attachment-categories?all=true").AssertOK().

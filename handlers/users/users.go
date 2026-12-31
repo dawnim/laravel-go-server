@@ -153,7 +153,8 @@ func save(r *web.Request) *web.Response {
 			return web.Errorf(422, "请选择有效的性别")
 		}
 		rolesChanged := !slices.Equal(f.RoleIDs.Value, u.RoleIDs.V)
-		if u.ID == me.ID && (f.Status.Value != 1 || rolesChanged || f.DepartmentID.Value != u.DepartmentID) {
+		departmentChanged := f.DepartmentID.Value != u.DepartmentID
+		if u.ID == me.ID && (f.Status.Value != 1 || rolesChanged || departmentChanged) {
 			return web.Errorf(403, "不能修改自己的权限、部门或启用状态")
 		}
 		if f.HomePath.Value == "" {
@@ -176,12 +177,15 @@ func save(r *web.Request) *web.Response {
 				return web.Errorf(403, "无权执行该操作")
 			}
 			if u.ID != 0 {
-				q, err := me.VisibleUsers(ctx, action)
+				scope, err := me.Scope(ctx, action)
 				if err != nil {
 					return err
 				}
-				if _, err = q.Find(ctx, u.ID); err != nil {
+				if err = scope.CheckRecord(u.ID, u.DepartmentID); err != nil {
 					return err
+				}
+				if !departmentChanged {
+					continue
 				}
 			}
 			if err := me.CheckDepartment(ctx, action, f.DepartmentID.Value); err != nil {
@@ -216,13 +220,15 @@ func save(r *web.Request) *web.Response {
 		if err = models.CheckIDs[models.AdminPosition](ctx, f.PositionIDs.Value); err != nil {
 			return err
 		}
-		if u.ID == 0 || u.DepartmentID != f.DepartmentID.Value {
+		if u.ID == 0 || departmentChanged {
 			if err = me.CheckDepartment(ctx, key, f.DepartmentID.Value); err != nil {
 				return err
 			}
 		}
-		if err = checkRoles(ctx, me, f.RoleIDs.Value); err != nil {
-			return err
+		if rolesChanged {
+			if err = checkRoles(ctx, me, f.RoleIDs.Value); err != nil {
+				return err
+			}
 		}
 		if f.HomePath.Value != "/dashboard" && (f.HomePath.Value != u.HomePath || rolesChanged) {
 			target := models.AdminUser{SuperAdmin: u.SuperAdmin, RoleIDs: db.NewJSON(f.RoleIDs.Value)}
@@ -238,7 +244,7 @@ func save(r *web.Request) *web.Response {
 			}
 		}
 		u.HomePath, u.Gender, u.Remark = f.HomePath.Value, f.Gender.Value, handlers.Text(f.Remark)
-		if u.ID != 0 && (f.Status.Value == 2 || f.Password != "" || rolesChanged || u.DepartmentID != f.DepartmentID.Value) {
+		if u.ID != 0 && (f.Status.Value == 2 || f.Password != "" || rolesChanged || departmentChanged) {
 			if err = services.Revoke(ctx, u.ID, 0); err != nil {
 				return err
 			}
@@ -279,11 +285,11 @@ func mayChange(ctx context.Context, me *models.AdminUser, u models.AdminUser, ke
 	if u.SuperAdmin || me.ID == u.ID {
 		return web.Errorf(403, "不能管理该账号")
 	}
-	q, err := me.VisibleUsers(ctx, key)
+	scope, err := me.Scope(ctx, key)
 	if err != nil {
 		return err
 	}
-	if _, err = q.Find(ctx, u.ID); err != nil {
+	if err = scope.CheckRecord(u.ID, u.DepartmentID); err != nil {
 		return err
 	}
 	return checkRoles(ctx, me, u.RoleIDs.V)

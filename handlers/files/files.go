@@ -55,6 +55,12 @@ func withPreview(r *web.Request, q *db.Query) *db.Query {
 		}
 	}
 	refs := db.Table("admin_attachments").WhereColumn("file_id", "=", "files.id").WhereIn("scope", scopes)
+	owner := services.Owner{Type: "admin", ID: me.ID}
+	if !owner.CanBrowseUserFiles(r) {
+		refs = refs.WhereGroup(func(q *db.Query) *db.Query {
+			return q.WhereNe("scope", "library").OrWhereEq("owner_type", "admin")
+		})
+	}
 	return q.Select("files.*").SelectExists(refs, "previewable")
 }
 
@@ -154,6 +160,17 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	me := models.CurrentUser(r)
+	browseUsers := services.Owner{Type: "admin", ID: me.ID}.CanBrowseUserFiles(r)
+	for i := range rows {
+		a := &rows[i]
+		if a.OwnerType == "user" {
+			a.CategoryID = 0
+		}
+		if a.Scope == "message" || a.Scope == "personal" || a.Scope == "library" && a.OwnerType == "user" && !browseUsers {
+			a.Name, a.UserID = "", 0
+		}
+	}
 	if err := attachments.LoadUploaders(r, rows); err != nil {
 		return web.Fail(err)
 	}
@@ -163,7 +180,6 @@ func Show(r *web.Request) *web.Response {
 	}
 	reg := laravel.ServicesOf[*services.FileResources](r)
 	labels := reg.Labels()
-	me := models.CurrentUser(r)
 	usage := make([]services.FileUsage, len(rows))
 	for i, a := range rows {
 		a.Shared = slices.Contains(shares, a.ID)
@@ -181,8 +197,6 @@ func Show(r *web.Request) *web.Response {
 			if me.Can("admin.settings.index") {
 				row.Title, row.Link = row.ScopeTitle, "/system/settings"
 			}
-		case "message":
-			row.Name, row.UploaderName, row.UserID = "", "", 0
 		}
 		usage[i] = row
 	}

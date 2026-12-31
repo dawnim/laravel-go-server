@@ -76,6 +76,21 @@ func TestEditingAccountDoesNotGrantSensitiveActions(t *testing.T) {
 	root.GetJSON(path).AssertJSONPath("data.status", 1).AssertJSONPath("data.home_path", "/dashboard")
 }
 
+func TestReloadGrantsDropsRevokedRoles(t *testing.T) {
+	c := application(t)
+	root := login(t, c, "manager")
+	const key = "admin.users.status"
+	role := add(t, root, "roles", payload{"name": "主管", "code": "lead", "scope": "all", "permissions": []string{key}})
+	u := models.AdminUser{RoleIDs: db.NewJSON([]int64{role})}
+	if err := u.LoadGrants(c.Context()); err != nil || !u.CanAll(key) {
+		t.Fatal("initial grants", err)
+	}
+	u.RoleIDs.V = nil
+	if err := u.LoadGrants(c.Context()); err != nil || u.Can(key) || u.CanAll(key) || len(u.Roles) != 0 {
+		t.Fatal("revoked role is still active", err)
+	}
+}
+
 func TestClearUserCache(t *testing.T) {
 	c := application(t)
 	root := login(t, c, "manager")

@@ -32,6 +32,8 @@ func Access(key string) auth.Ability[AdminUser] {
 }
 
 func (u *AdminUser) LoadGrants(ctx context.Context) error {
+	u.Grants, u.Roles, u.Permissions, u.FieldAccess = nil, nil, nil, nil
+	u.Level = 0
 	if !u.SuperAdmin {
 		u.Level = 999
 	}
@@ -70,6 +72,7 @@ func (u *AdminUser) Scope(ctx context.Context, key string) (DataScope, error) {
 		switch role.Scope {
 		case "all":
 			s.all = true
+			return s, nil
 		case "self":
 			s.ownerID = u.ID
 		case "tree":
