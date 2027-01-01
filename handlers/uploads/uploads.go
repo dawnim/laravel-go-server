@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/dawnim/laravel-go-server/handlers"
+	"github.com/dawnim/laravel-go-server/handlers/attachments"
 	"github.com/dawnim/laravel-go-server/services"
 )
 
@@ -37,5 +38,5 @@ func Complete(r *web.Request, o services.Owner) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return handlers.Result(o.CompleteUpload(r, in))
+	return attachments.Result(o.CompleteUpload(r, in))
 }

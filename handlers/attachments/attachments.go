@@ -28,6 +28,21 @@ type Filters struct {
 	SortOrder  string `json:"sort_order"`
 }
 
+// 仅在个人接口响应前移除归属信息，保留数据库和后台的真实关联。
+func hideOwner(file *models.AdminAttachment) {
+	if file != nil && file.OwnerType == "user" {
+		file.UserID, file.ResourceID, file.ResourceTable = 0, 0, ""
+	}
+}
+
+func Result(file *models.AdminAttachment, err error) *web.Response {
+	if err != nil {
+		return web.Fail(err)
+	}
+	hideOwner(file)
+	return handlers.OK(file)
+}
+
 func Disks(r *web.Request, o services.Owner) *web.Response {
 	ids := o.BrowseLibrary(r).Select("file_id")
 	return handlers.Result(db.Table("admin_files").WhereIn("id", ids).Distinct().OrderBy("disk").Pluck[string](r, "disk"))
@@ -106,6 +121,9 @@ func Index(r *web.Request, o services.Owner) *web.Response {
 	for i, row := range rows {
 		data.Items[i] = row.AdminAttachment
 		data.Items[i].Shared, data.Items[i].ReferenceCount = row.Shared, row.ReferenceCount
+		if o.Type == "user" {
+			hideOwner(&data.Items[i])
+		}
 	}
 	if err := services.LoadFiles(r, data.Items); err != nil {
 		return web.Fail(err)
@@ -186,7 +204,7 @@ func Store(r *web.Request, o services.Owner) *web.Response {
 	}
 	defer file.Close()
 	info := services.FileInfo{Name: in.File.Name, SHA256: in.SHA256, Size: in.File.Size, CategoryID: in.CategoryID, Scope: in.Scope}
-	return handlers.Result(o.StoreUpload(r, info, file))
+	return Result(o.StoreUpload(r, info, file))
 }
 
 func Preflight(r *web.Request, o services.Owner) *web.Response {
@@ -206,6 +224,7 @@ func Preflight(r *web.Request, o services.Owner) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		hideOwner(item)
 		items[i] = item
 	}
 	return handlers.OK(map[string]any{"items": items})
@@ -254,7 +273,7 @@ func Update(r *web.Request, o services.Owner) *web.Response {
 	if err := services.LoadFiles(r, items); err != nil {
 		return web.Fail(err)
 	}
-	return handlers.OK(items[0])
+	return Result(&items[0], nil)
 }
 
 func Destroy(r *web.Request, o services.Owner) *web.Response {

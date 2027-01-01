@@ -72,7 +72,7 @@ func TestMessagePrivacyReadAndIdempotency(t *testing.T) {
 	if _, err := db.Table("admin_users").WhereEq("id", manager).Update(c.Context(), db.Values{"super_admin": true}); err != nil {
 		t.Fatal(err)
 	}
-	other.GetJSON(fmt.Sprintf("/admin/files/%d", file.FileID)).AssertOK().AssertJSONPath("data.attachments.0.scope", "message").AssertJSONPath("data.attachments.0.user_id", 0).AssertJSONPath("data.attachments.0.name", "")
+	other.GetJSON(fmt.Sprintf("/admin/files/%d", file.FileID)).AssertOK().AssertJSONPath("data.attachments.0.scope", "message").AssertJSONMissingPath("data.attachments.0.user_id").AssertJSONPath("data.attachments.0.name", "")
 	other.DeleteJSON(fmt.Sprintf("/admin/attachments/%d", shared.ID)).AssertOK()
 	other.Get(shared.URL).AssertStatus(404)
 	a.Get(msg.Attachment.URL).AssertOK().AssertSee("meeting notes")

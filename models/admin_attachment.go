@@ -6,10 +6,10 @@ type AdminAttachment struct {
 	SHA256         string `db:"-" json:"sha256"`
 	UploaderName   string `db:"-" json:"uploader_name,omitempty"`
 	Name           string `json:"name"`
-	UserID         int64  `json:"user_id"`
+	UserID         int64  `json:"user_id,omitzero"`
 	OwnerType      string `json:"owner_type"`
 	ResourceTable  string `json:"resource_table,omitempty"`
-	ResourceID     int64  `json:"resource_id,omitempty"`
+	ResourceID     int64  `json:"resource_id,omitzero"`
 	ReferenceCount int64  `db:"-" json:"reference_count"`
 	Scope          string `json:"scope"`
 	CategoryID     int64  `json:"category_id"`

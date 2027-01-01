@@ -230,7 +230,8 @@ func TestAttachmentSeparateUsersWithIdenticalNumericIDs(t *testing.T) {
 	item := upload(a, "admin.txt", data)
 	u.PostJSON("/api/attachments/preflight", payload{"files": []any{payload{"name": "private.txt", "size": len(data), "sha256": item.SHA256}}}).AssertOK().AssertJSONPath("data.items.0", nil)
 	u.Get(fmt.Sprintf("/api/attachments/%d/download", item.ID)).AssertStatus(404)
-	res := u.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "user.txt", Content: data}).AssertOK()
+	res := u.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "user.txt", Content: data}).
+		AssertOK().AssertJSONMissingPath("data.user_id").AssertJSONMissingPath("data.resource_id").AssertJSONMissingPath("data.resource_table")
 	own := res.JSON[struct {
 		Data models.AdminAttachment `json:"data"`
 	}]().Data
@@ -238,16 +239,21 @@ func TestAttachmentSeparateUsersWithIdenticalNumericIDs(t *testing.T) {
 		t.Fatal(own)
 	}
 	u.Get(own.URL).AssertOK().AssertSee("shared content")
+	res.AssertJSONPath("data.url", fmt.Sprintf("/api/attachments/%d/download", own.ID))
+	u.PostJSON("/api/attachments/preflight", payload{"files": []any{payload{"name": "user.txt", "size": len(data), "sha256": item.SHA256}}}).
+		AssertOK().AssertJSONPath("data.items.0.id", own.ID).AssertJSONMissingPath("data.items.0.user_id")
 	u.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "again.txt", Content: data}).AssertOK().AssertJSONPath("data.id", own.ID)
 	other := c.WithToken("customer-two")
 	other.Get(own.URL).AssertStatus(404)
 	other.PostJSON("/api/attachments/preflight", payload{"files": []any{payload{"name": "again.txt", "size": len(data), "sha256": item.SHA256}}}).AssertOK().AssertJSONPath("data.items.0", nil)
-	other.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "other.txt", Content: data}).AssertOK().AssertJSONPath("data.user_id", 2)
+	other.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "other.txt", Content: data}).AssertOK().AssertJSONMissingPath("data.user_id")
+	c.AssertDatabaseHas("admin_attachments", db.Values{"name": "other.txt", "user_id": 2, "owner_type": "user"})
 	other.GetJSON("/api/attachments").AssertOK().AssertJSONPath("data.total", 1)
 	c.AssertDatabaseCount("admin_attachments", 3)
 	a.Get(fmt.Sprintf("/admin/attachments/%d/download", own.ID)).AssertStatus(404)
-	u.PutJSON(fmt.Sprintf("/api/attachments/%d", own.ID), payload{"name": "customer.txt"}).AssertOK()
-	u.GetJSON("/api/attachments").AssertOK().AssertJSONPath("data.total", 1)
+	u.PutJSON(fmt.Sprintf("/api/attachments/%d", own.ID), payload{"name": "customer.txt"}).AssertOK().AssertJSONMissingPath("data.user_id")
+	u.GetJSON("/api/attachments?all=true").AssertOK().AssertJSONPath("data.total", 1).
+		AssertJSONMissingPath("data.items.0.user_id").AssertJSONMissingPath("data.items.0.resource_id").AssertJSONMissingPath("data.items.0.resource_table")
 	c.AssertDatabaseCount("admin_files", 1)
 }
 
@@ -483,7 +489,7 @@ func TestUserLibraryCategoriesArePrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	reviewer.GetJSON("/admin/files").AssertOK().AssertJSONPath("data.items.0.url", "")
-	reviewer.GetJSON(detail).AssertOK().AssertJSONPath("data.attachments.0.user_id", 0).AssertDontSee("photo.png")
+	reviewer.GetJSON(detail).AssertOK().AssertJSONMissingPath("data.attachments.0.user_id").AssertDontSee("photo.png")
 	reviewer.Get(detail + "/preview").AssertNotFound()
 	user.Upload("/api/attachments", nil, photo).AssertOK().AssertJSONPath("data.category_id", private.ID)
 	user.Upload("/api/attachments", nil, webtest.File{Field: "file", Name: "backup.ZIP", Content: []byte("unknown")}).AssertOK()

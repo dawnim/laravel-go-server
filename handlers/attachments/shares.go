@@ -65,5 +65,5 @@ func Resolve(r *web.Request, o services.Owner) *web.Response {
 	if err := r.BindInto(&in); err != nil {
 		return web.Fail(err)
 	}
-	return handlers.Result(o.ResolveShare(r, in.Path, services.FileInfo{Scope: in.Scope, CategoryID: in.CategoryID}))
+	return Result(o.ResolveShare(r, in.Path, services.FileInfo{Scope: in.Scope, CategoryID: in.CategoryID}))
 }

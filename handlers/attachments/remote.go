@@ -3,7 +3,6 @@ package attachments
 import (
 	"go.laravel.com/web"
 
-	"github.com/dawnim/laravel-go-server/handlers"
 	"github.com/dawnim/laravel-go-server/services"
 )
 
@@ -18,5 +17,5 @@ func Remote(r *web.Request, owner services.Owner) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return handlers.Result(owner.ImportImage(r, in.URL, services.FileInfo{CategoryID: in.CategoryID, Scope: in.Scope}))
+	return Result(owner.ImportImage(r, in.URL, services.FileInfo{CategoryID: in.CategoryID, Scope: in.Scope}))
 }
