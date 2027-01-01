@@ -15,12 +15,23 @@ import (
 // SyncReferences runs inside the caller's transaction. Only the shared admin or private user library
 // and references already attached to this record may supply a file.
 func (o Owner) SyncReferences(ctx context.Context, scope string, oldIDs, ids []int64, images bool) ([]int64, error) {
+	return o.SyncReferencesFor(ctx, o, scope, oldIDs, ids, images)
+}
+
+// SyncReferencesFor lets an authorized admin edit a user's record. The host supplies the
+// author and old IDs from the locked record. New files come only from the editor's library.
+func (o Owner) SyncReferencesFor(ctx context.Context, author Owner, scope string, oldIDs, ids []int64, images bool) ([]int64, error) {
+	if !o.valid() || !author.valid() || (o.Type != "admin" && (o.Type != author.Type || o.ID != author.ID)) {
+		return nil, web.Errorf(403, "无权管理此附件")
+	}
 	result := make([]int64, 0, len(ids))
 	if len(oldIDs)+len(ids) == 0 {
 		return result, nil
 	}
-	rows, err := model.Query[models.AdminAttachment]().WhereEq("owner_type", o.Type).WhereEqIf(o.Type != "admin", "user_id", o.ID).
-		WhereIn("id", slices.Concat(oldIDs, ids)).OrderBy("id").LockForUpdate().Get(ctx)
+	rows, err := Library(o.Type, o.ID).WhereIn("id", ids).OrWhereGroup(func(q *model.Builder[models.AdminAttachment]) *model.Builder[models.AdminAttachment] {
+		return q.WhereEq("owner_type", author.Type).WhereEqIf(author.Type != "admin", "user_id", author.ID).
+			WhereEq("scope", scope).WhereIn("id", oldIDs)
+	}).OrderBy("id").LockForUpdate().Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -32,10 +43,8 @@ func (o Owner) SyncReferences(ctx context.Context, scope string, oldIDs, ids []i
 	sources := make(map[int64]models.AdminAttachment, len(rows))
 	refs := make(map[int64]int64)
 	for _, a := range rows {
-		if a.Scope == scope && slices.Contains(oldIDs, a.ID) {
+		if a.Scope == scope {
 			refs[a.FileID] = a.ID
-		} else if a.Scope != "library" {
-			continue
 		}
 		sources[a.ID] = a
 	}
@@ -49,6 +58,9 @@ func (o Owner) SyncReferences(ctx context.Context, scope string, oldIDs, ids []i
 		}
 		if refs[a.FileID] == 0 {
 			a.ID, a.Scope, a.CategoryID = 0, scope, 0
+			if author.Type == "user" {
+				a.OwnerType, a.UserID = author.Type, author.ID
+			}
 			if err := model.Create(ctx, &a); err != nil {
 				return nil, err
 			}

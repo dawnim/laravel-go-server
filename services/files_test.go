@@ -536,3 +536,37 @@ func TestAttachmentSharingPermissions(t *testing.T) {
 	c.Get(link).AssertStatus(404)
 	c.AssertDatabaseCount("admin_attachment_shares", 0)
 }
+
+func TestAdminEditsUserAttachmentReferences(t *testing.T) {
+	c := inboxApp(t)
+	ctx := c.Context()
+	manager, uid := signedIn(t, c, "Editor")
+	grantAttachments(t, c, uid)
+	pic := upload(manager, "cover.png", webtest.FakeImage("file", "cover.png", 16, 16).Content)
+	user := c.WithToken("customer-two")
+	private := user.Upload("/api/attachments", nil, webtest.FakeImage("file", "private.png", 24, 24)).AssertOK().JSON[struct {
+		Data models.AdminAttachment `json:"data"`
+	}]().Data
+	editor := services.Owner{Type: "admin", ID: uid}
+	author := services.Owner{Type: "user", ID: 2}
+	if _, err := editor.SyncReferencesFor(ctx, author, "post", nil, []int64{private.ID}, true); err == nil {
+		t.Fatal("admin attached a private user image")
+	}
+	if _, err := author.SyncReferencesFor(ctx, editor, "post", nil, []int64{private.ID}, true); err == nil {
+		t.Fatal("user changed the reference owner")
+	}
+	refs, err := author.SyncReferences(ctx, "post", nil, []int64{private.ID}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := editor.SyncReferencesFor(ctx, author, "post", refs, []int64{pic.ID, refs[0], pic.ID}, true)
+	if err != nil || len(edited) != 3 || edited[0] != edited[2] || edited[1] != refs[0] {
+		t.Fatal(edited, err)
+	}
+	c.AssertDatabaseHas("admin_attachments", db.Values{"id": edited[0], "scope": "post", "owner_type": "user", "user_id": 2, "file_id": pic.FileID})
+	user.GetJSON("/api/attachments").AssertOK().AssertJSONPath("data.total", 1)
+	if _, err = author.SyncReferences(ctx, "post", edited[:2], nil, true); err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseCount("admin_attachments", 2)
+}
