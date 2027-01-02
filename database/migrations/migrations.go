@@ -25,4 +25,8 @@ var All = []db.Migration{
 	{Name: "2026_12_28_000002_create_admin_alerts_table", Run: createAdminAlertsTable},
 	{Name: "2026_12_28_000003_create_admin_alert_actions_table", Run: createAdminAlertActionsTable},
 	{Name: "2026_12_28_000004_create_admin_telegram_messages_table", Run: createAdminTelegramMessagesTable},
+	{Name: "2027_01_02_000001_create_admin_devices_table", Run: createAdminDevicesTable},
+	{Name: "2027_01_02_000002_create_admin_device_days_table", Run: createAdminDeviceDaysTable},
+	{Name: "2027_01_02_000003_create_admin_device_users_table", Run: createAdminDeviceUsersTable},
+	{Name: "2027_01_02_000004_create_admin_client_errors_table", Run: createAdminClientErrorsTable},
 }

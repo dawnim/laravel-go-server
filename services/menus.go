@@ -34,6 +34,7 @@ func SystemMenus() []models.AdminMenu {
 		{Key: "admin.artifacts", Title: "任务结果", Path: "/artifacts", Icon: "ri:folder-download-line", Type: "directory"},
 		{Key: "admin.exports", Title: "导出数据", Path: "/exports", Icon: "ri:file-download-line", Type: "page", ParentKey: "admin.artifacts"},
 		{Key: "admin.monitor", Title: "运维管理", Path: "/monitor", Icon: "ri:computer-line", Type: "directory"},
+		{Key: "admin.devices", Title: "设备管理", Path: "/monitor/devices", Icon: "ri:device-line", Type: "page", ParentKey: "admin.monitor"},
 		{Key: "admin.service", Title: "服务监控", Path: "/monitor/service", Icon: "ri:server-line", Type: "page", ParentKey: "admin.monitor"},
 		{Key: "admin.cache", Title: "缓存管理", Path: "/monitor/cache", Icon: "ri:database-2-line", Type: "page", ParentKey: "admin.monitor"},
 		{Key: "admin.database", Title: "库表结构", Path: "/monitor/database", Icon: "ri:table-line", Type: "page", ParentKey: "admin.monitor"},
@@ -189,6 +190,10 @@ func Permissions(items []models.AdminMenu) []Permission {
 			add("show", "查看内容")
 			add("update", "编辑缓存")
 			add("destroy", "清理")
+		case "admin.devices":
+			add("detail", "查看设备明细")
+			add("identifier", "查看完整设备标识")
+			add("errors", "查看客户端异常")
 		case "admin.queues":
 			add("retry", "重试")
 			add("destroy", "删除失败任务")

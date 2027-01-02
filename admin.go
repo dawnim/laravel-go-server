@@ -30,6 +30,7 @@ type Admin struct {
 	Telegram       telegram.Handlers
 	TelegramGroups []services.TelegramGroup
 	FileResources  services.FileResources
+	DeviceUsers    services.DeviceUsers
 	UserSession    func(ctx context.Context, channel, memberID string) bool
 	// PrivateChannel grants additional signed subscriptions to an authenticated personal socket.
 	PrivateChannel func(ctx context.Context, channel, personal, memberID string) bool
@@ -70,6 +71,7 @@ func (a *Admin) Register(r *laravel.Registrar) error {
 		}
 	}
 	r.Services(nav)
+	r.Services(&a.DeviceUsers)
 	if err := clientip.Register(r); err != nil {
 		return err
 	}

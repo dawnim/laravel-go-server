@@ -13,6 +13,7 @@ import (
 	"github.com/dawnim/laravel-go-server/handlers/dashboard"
 	"github.com/dawnim/laravel-go-server/handlers/databases"
 	"github.com/dawnim/laravel-go-server/handlers/departments"
+	"github.com/dawnim/laravel-go-server/handlers/devices"
 	"github.com/dawnim/laravel-go-server/handlers/files"
 	"github.com/dawnim/laravel-go-server/handlers/generator"
 	"github.com/dawnim/laravel-go-server/handlers/loginlogs"
@@ -143,6 +144,12 @@ func (d *Catalog) authenticated(route *routing.Router) {
 	logs("operation-logs", operationlogs.Index, operationlogs.Destroy)
 	d.require(route.Get("/operation-logs/{id}", operationlogs.Show), "operation-logs.index")
 	logs("mail-logs", maillogs.Index, maillogs.Destroy)
+	d.require(route.Get("/devices/overview", devices.Overview), "devices.index")
+	d.require(route.Get("/devices/retention", devices.Retention), "devices.index")
+	d.full(route.Get("/devices/errors", devices.Errors), "devices.index", "devices.errors")
+	d.full(route.Get("/devices", devices.Index), "devices.index", "devices.detail")
+	d.full(route.Get("/devices/{id}", devices.Show), "devices.index", "devices.detail")
+	d.full(route.Get("/devices/{id}/identifier", devices.Identifier), "devices.index", "devices.detail", "devices.identifier")
 	d.require(route.Get("/queues", queues.Index), "queues.index")
 	d.require(route.Get("/queues/workers", queueworkers.Index), "queues.index")
 	d.require(route.Get("/queues/metrics", queuemetrics.Index), "queues.index")
